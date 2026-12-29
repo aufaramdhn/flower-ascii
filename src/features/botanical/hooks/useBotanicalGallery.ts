@@ -26,7 +26,7 @@ export function useBotanicalGallery() {
   const lastPointerRef = useRef({ x: 0, y: 0 });
   const shatterToggleRef = useRef(false);
 
-  const [activeId, setActiveId] = useState<SpecimenId>("rose");
+  const [activeId, setActiveId] = useState<SpecimenId>("pastel");
   const [mode, setMode] = useState<RenderMode>("ascii");
   const [mood, setMood] = useState<LightingMood>("midnight");
   const [shatterActive, setShatterActive] = useState(false);
@@ -36,8 +36,10 @@ export function useBotanicalGallery() {
   const [status, setStatus] = useState<GalleryStatus>("loading");
   const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
   const [retryToken, setRetryToken] = useState(0);
-  const [calmMode, setCalmMode] = useState(false);
+  const [osReducedMotion, setOsReducedMotion] = useState(false);
+  const [calmOverride, setCalmOverride] = useState<boolean | null>(null);
   const [finePointer, setFinePointer] = useState(false);
+  const calmMode = calmOverride ?? osReducedMotion;
 
   const activeSpecimen = SPECIMENS.find((s) => s.id === activeId) ?? SPECIMENS[0];
 
@@ -53,10 +55,10 @@ export function useBotanicalGallery() {
   useEffect(() => {
     const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
-    setCalmMode(reducedQuery.matches);
+    setOsReducedMotion(reducedQuery.matches);
     setFinePointer(pointerQuery.matches);
 
-    const onReducedChange = (e: MediaQueryListEvent) => setCalmMode(e.matches);
+    const onReducedChange = (e: MediaQueryListEvent) => setOsReducedMotion(e.matches);
     reducedQuery.addEventListener("change", onReducedChange);
     return () => reducedQuery.removeEventListener("change", onReducedChange);
   }, []);
@@ -314,6 +316,13 @@ export function useBotanicalGallery() {
     });
   }, []);
 
+  const replayEntrance = useCallback(() => {
+    shatterToggleRef.current = false;
+    setShatterActive(false);
+    engineRef.current?.replayEntrance();
+    setInteracted(true);
+  }, []);
+
   const resetCamera = useCallback(() => {
     shatterToggleRef.current = false;
     setShatterActive(false);
@@ -336,6 +345,10 @@ export function useBotanicalGallery() {
     }
   }, []);
 
+  const toggleCalmMode = useCallback(() => {
+    setCalmOverride((prev) => !(prev ?? osReducedMotion));
+  }, [osReducedMotion]);
+
   const retryRender = useCallback(() => {
     setRetryToken((n) => n + 1);
   }, []);
@@ -356,11 +369,14 @@ export function useBotanicalGallery() {
     interacted,
     status,
     errorMessage,
+    osReducedMotion,
     calmMode,
     finePointer,
     toggleMode,
     toggleMood,
     toggleShatter,
+    toggleCalmMode,
+    replayEntrance,
     resetCamera,
     toggleGuide: () => setGuideOpen((o) => !o),
     closeGuide,

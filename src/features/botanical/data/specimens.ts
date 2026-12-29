@@ -1,4 +1,4 @@
-export type SpecimenId = "rose" | "daisies" | "lily";
+export type SpecimenId = "pastel" | "rose" | "daisies" | "lily";
 export type RenderMode = "ascii" | "points";
 export type LightingMood = "midnight" | "dusk";
 export type GalleryStatus = "loading" | "ready" | "error";
@@ -13,6 +13,13 @@ export interface SpecimenMeta {
 }
 
 export const SPECIMENS: SpecimenMeta[] = [
+  {
+    id: "pastel",
+    title: "Pastel Bouquet",
+    latin: "Lilium, Rosa alba, Tulipa & Gypsophila",
+    hint: "Hover to guide the butterflies and gently sway the petals.",
+    enabled: true,
+  },
   {
     id: "rose",
     title: "Glass Rose",

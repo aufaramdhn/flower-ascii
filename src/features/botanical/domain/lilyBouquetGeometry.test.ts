@@ -35,12 +35,22 @@ describe("lilyBouquetGeometry & butterflyGeometry (Engine B high-density pixel s
   });
 
   it("generates >1500 finite blue morpho butterfly pixel splats", () => {
-    const geo = buildButterflyGeometry();
+    const geo = buildButterflyGeometry("morpho");
     const pos = geo.getAttribute("position");
     const side = geo.getAttribute("aWingSide");
     expect(pos.count).toBeGreaterThan(1500);
     expect(side.count).toBe(pos.count);
     assertFiniteRange(pos.array, false);
+    geo.dispose();
+  });
+
+  it("generates >1500 finite pearl-gold butterfly pixel splats", () => {
+    const geo = buildButterflyGeometry("pearl");
+    const pos = geo.getAttribute("position");
+    const colors = geo.getAttribute("aColor");
+    expect(pos.count).toBeGreaterThan(1500);
+    assertFiniteRange(pos.array, false);
+    assertFiniteRange(colors.array, true);
     geo.dispose();
   });
 });

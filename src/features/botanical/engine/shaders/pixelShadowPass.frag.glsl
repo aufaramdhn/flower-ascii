@@ -5,7 +5,9 @@ uniform vec2 uResolution;
 uniform float uCameraNear;
 uniform float uCameraFar;
 uniform float uDusk;
-uniform float uBgStyle; // 1 = Daisies charcoal, 2 = Lily obsidian
+uniform float uTime;
+uniform float uCalm;
+uniform float uBgStyle; // 1 = Daisies charcoal, 2 = Lily obsidian, 3 = Pastel fairy aurora
 uniform float uAltMode; // 0 = 1:1 Crisp Pixel Splats, 1 = Fine Etched ASCII Overlay
 uniform float uShadowSteps; // 14.0 desktop, 8.0 mobile adaptive tier
 
@@ -35,19 +37,45 @@ void main() {
   centered.x *= uResolution.x / max(1.0, uResolution.y);
   float vig = length(centered);
 
-  // Subtle dark conservatory backdrop gradient (no noise on empty background)
+  // Subtle dark conservatory backdrop gradient (animated aurora exclusively on Pastel Bouquet)
   vec3 bgDaisy = mix(vec3(0.028, 0.025, 0.022), vec3(0.004, 0.004, 0.006), smoothstep(0.0, 0.78, vig));
   vec3 bgLily = mix(vec3(0.024, 0.015, 0.032), vec3(0.004, 0.004, 0.009), smoothstep(0.0, 0.78, vig));
-  vec3 bgMid = uBgStyle < 1.5 ? bgDaisy : bgLily;
+
+  vec3 bgPastelBase = mix(vec3(0.032, 0.020, 0.036), vec3(0.006, 0.004, 0.010), smoothstep(0.0, 0.85, vig));
+  float tBg = uTime * mix(0.24, 0.07, uCalm);
+  vec2 av = vUv - vec2(0.5, 0.5);
+  float waveA = sin(av.x * 3.4 + tBg + sin(av.y * 2.8 - tBg * 0.6) * 1.1) * 0.5 + 0.5;
+  float waveB = cos(av.x * 2.6 - tBg * 0.8 + sin(av.y * 3.2 + tBg * 0.5) * 0.9) * 0.5 + 0.5;
+  float bandA = exp(-pow(max(0.0001, abs(av.y - 0.14 + sin(av.x * 2.2 + tBg * 0.7) * 0.14)), 2.0) * 10.0);
+  float bandB = exp(-pow(max(0.0001, abs(av.y + 0.06 - cos(av.x * 1.9 - tBg * 0.55) * 0.16)), 2.0) * 9.0);
+  float sideLift = smoothstep(0.10, 0.68, abs(av.x));
+  float hudProtect = smoothstep(0.14, 0.48, length(vUv - vec2(0.10, 0.90)));
+  vec3 auroraRose = mix(vec3(0.125, 0.044, 0.095), vec3(0.14, 0.068, 0.026), uDusk) * waveA * bandA * (0.45 + 0.55 * sideLift);
+  vec3 auroraChamp = mix(vec3(0.105, 0.072, 0.052), vec3(0.16, 0.095, 0.032), uDusk) * waveB * bandB * (0.45 + 0.55 * sideLift);
+  float haloBreath = 0.88 + 0.12 * sin(tBg * 1.6);
+  vec3 backHalo = mix(vec3(0.115, 0.058, 0.082), vec3(0.17, 0.085, 0.034), uDusk) * exp(-vig * vig * 3.0) * haloBreath;
+
+  // Delicate distant twinkling pinpoint stars in outer velvet sky
+  vec2 starCell = floor(vUv * vec2(84.0, 52.0));
+  vec2 starUv = fract(vUv * vec2(84.0, 52.0)) - 0.5;
+  float sh = fract(sin(dot(starCell, vec2(127.1, 311.7))) * 43758.5453);
+  float starMask = step(0.972, sh) * smoothstep(0.24, 0.58, vig);
+  float starDot = smoothstep(0.18, 0.02, length(starUv));
+  float starTwinkle = 0.45 + 0.55 * sin(uTime * (1.2 + sh * 2.2) + sh * 40.0);
+  vec3 stars = mix(vec3(0.95, 0.86, 0.92), vec3(1.0, 0.84, 0.56), fract(sh * 13.7)) * starMask * starDot * starTwinkle * 0.42;
+
+  vec3 bgPastel = bgPastelBase + (auroraRose + auroraChamp) * hudProtect + backHalo + stars;
+  vec3 bgMid = uBgStyle < 1.5 ? bgDaisy : (uBgStyle < 2.5 ? bgLily : bgPastel);
   vec3 bgDusk = mix(vec3(0.088, 0.040, 0.014), vec3(0.012, 0.007, 0.004), smoothstep(0.0, 0.78, vig));
-  vec3 bg = mix(bgMid, bgDusk, uDusk);
+  vec3 bg = uBgStyle > 2.5 ? bgPastel : mix(bgMid, bgDusk, uDusk);
 
   float rawDepth = texture2D(tDepth, vUv).r;
   vec3 col = texture2D(tColor, vUv).rgb;
   if (!(col.r >= 0.0)) col = vec3(0.0);
 
-  if (rawDepth >= 0.9998 && luma(col) < 0.005) {
-    gl_FragColor = vec4(bg, 1.0);
+  // Additive sky compositing so bokeh/fireflies/fairy trails blend cleanly over aurora
+  if (rawDepth >= 0.9998) {
+    gl_FragColor = vec4(bg + col, 1.0);
     return;
   }
 

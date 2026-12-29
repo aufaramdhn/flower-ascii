@@ -28,6 +28,10 @@
   --color-border-strong: rgba(243, 239, 234, 0.30);
 
   /* Specimen Accents */
+  --color-accent-pastel: #efb3c4;
+  --color-accent-pastel-soft: rgba(239, 179, 196, 0.16);
+  --color-accent-pastel-glow: rgba(239, 179, 196, 0.18);
+
   --color-accent-rose: #f4729b;
   --color-accent-rose-soft: rgba(244, 114, 155, 0.16);
   --color-accent-rose-glow: rgba(244, 114, 155, 0.18);
@@ -44,9 +48,9 @@
   --color-status-danger-soft: rgba(229, 107, 111, 0.16);
 
   /* Active dynamic tokens */
-  --color-accent: var(--color-accent-rose);
-  --color-accent-soft: var(--color-accent-rose-soft);
-  --color-accent-glow: var(--color-accent-rose-glow);
+  --color-accent: var(--color-accent-pastel);
+  --color-accent-soft: var(--color-accent-pastel-soft);
+  --color-accent-glow: var(--color-accent-pastel-glow);
 
   /* Concentric Border Radii */
   --radius-dock: 16px;
@@ -99,6 +103,18 @@
 }
 
 /* Specimen Accent Overrides */
+[data-specimen="pastel"] {
+  --color-accent: var(--color-accent-pastel);
+  --color-accent-soft: var(--color-accent-pastel-soft);
+  --color-accent-glow: var(--color-accent-pastel-glow);
+}
+
+[data-specimen="rose"] {
+  --color-accent: var(--color-accent-rose);
+  --color-accent-soft: var(--color-accent-rose-soft);
+  --color-accent-glow: var(--color-accent-rose-glow);
+}
+
 [data-specimen="daisies"] {
   --color-accent: var(--color-accent-dusk);
   --color-accent-soft: var(--color-accent-dusk-soft);

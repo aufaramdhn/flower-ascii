@@ -1,15 +1,19 @@
 import * as THREE from "three";
 import { mix, smoothstep } from "./splatBuilder";
 
+export type ButterflyVariant = "morpho" | "pearl";
+
 /**
- * High-density GPU pixel-splat Blue Morpho Butterfly (~2,200 points)
- * matching Video 1 (halilcolak.dev).
+ * High-density GPU pixel-splat Butterfly (~2,200 points):
+ * - "morpho": electric sapphire-cyan wings for Lily Bouquet
+ * - "pearl": creamy pearl-ivory wings with warm gold shimmer & bronze border for Pastel Bouquet
  */
-export function buildButterflyGeometry(): THREE.BufferGeometry {
+export function buildButterflyGeometry(variant: ButterflyVariant = "morpho"): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
   const wingSides: number[] = [];
   const sizes: number[] = [];
+  const isPearl = variant === "pearl";
 
   const pushPt = (
     x: number,
@@ -59,18 +63,40 @@ export function buildButterflyGeometry(): THREE.BufferGeometry {
         const border = smoothstep(0.74, 0.96, u);
         const spot = u > 0.82 && u < 0.94 && Math.abs(Math.sin(v * Math.PI * 5.0)) > 0.84;
 
-        let r = mix(0.06, 0.32, 1.0 - Math.abs(v - 0.5) * 1.4);
-        let g = mix(0.46, 0.92, (1.0 - u * 0.35) * (1.0 - Math.abs(v - 0.5) * 0.6));
-        let b = mix(0.96, 1.0, 1.0 - border * 0.45);
+        let r: number;
+        let g: number;
+        let b: number;
 
-        r = mix(r, 0.04, border);
-        g = mix(g, 0.09, border);
-        b = mix(b, 0.18, border);
+        if (isPearl) {
+          // Creamy pearl-ivory (#FFF9F0) -> warm pale gold (#F6DFB8) -> soft bronze border (#4A3524)
+          const goldT = Math.min(1, u * 0.72 + Math.abs(v - 0.5) * 0.65);
+          r = mix(1.0, 0.96, goldT);
+          g = mix(0.98, 0.87, goldT);
+          b = mix(0.94, 0.72, goldT);
 
-        if (spot) {
-          r = 0.90;
-          g = 0.98;
-          b = 1.0;
+          r = mix(r, 0.29, border);
+          g = mix(g, 0.21, border);
+          b = mix(b, 0.14, border);
+
+          if (spot) {
+            r = 1.0;
+            g = 0.97;
+            b = 0.90;
+          }
+        } else {
+          r = mix(0.06, 0.32, 1.0 - Math.abs(v - 0.5) * 1.4);
+          g = mix(0.46, 0.92, (1.0 - u * 0.35) * (1.0 - Math.abs(v - 0.5) * 0.6));
+          b = mix(0.96, 1.0, 1.0 - border * 0.45);
+
+          r = mix(r, 0.04, border);
+          g = mix(g, 0.09, border);
+          b = mix(b, 0.18, border);
+
+          if (spot) {
+            r = 0.90;
+            g = 0.98;
+            b = 1.0;
+          }
         }
 
         pushPt(x, y, z, r, g, b, side, spot ? 1.25 : 1.05);
@@ -84,12 +110,15 @@ export function buildButterflyGeometry(): THREE.BufferGeometry {
   addWing(1, false);
 
   // Slender dark central body
+  const bodyR = isPearl ? 0.24 : 0.06;
+  const bodyG = isPearl ? 0.17 : 0.12;
+  const bodyB = isPearl ? 0.12 : 0.24;
   for (let i = 0; i < 40; i++) {
     const t = i / 39;
     const z = mix(-0.18, 0.12, t);
     const w = 0.014 * Math.sin(Math.pow(t, 0.6) * Math.PI + 0.15);
-    pushPt(-w, 0.01, z, 0.06, 0.12, 0.24, 0, 1.0);
-    pushPt(w, 0.01, z, 0.06, 0.12, 0.24, 0, 1.0);
+    pushPt(-w, 0.01, z, bodyR, bodyG, bodyB, 0, 1.0);
+    pushPt(w, 0.01, z, bodyR, bodyG, bodyB, 0, 1.0);
   }
 
   const geo = new THREE.BufferGeometry();

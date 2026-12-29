@@ -275,6 +275,8 @@ export function buildLilyBouquetGeometry(densityScale = 1.0): {
       const pg = mix(0.26, 0.61, crease * 0.62 + v * 0.28 + edgeHi * 0.16);
       const pb = mix(0.35, 0.70, crease * 0.62 + v * 0.28 + edgeHi * 0.16);
 
+      const distNorm = Math.min(1, Math.abs(y - waistY) / 1.55);
+
       return {
         x: Math.cos(a) * r,
         y,
@@ -286,7 +288,7 @@ export function buildLilyBouquetGeometry(densityScale = 1.0): {
         thin: 0.10 * edgeHi,
         gloss: 0.08,
         size: 1.24,
-        order: 0.02 + v * 0.30,
+        order: 0.18 + distNorm * 0.21,
       };
     },
     builder,
@@ -321,17 +323,17 @@ export function buildLilyBouquetGeometry(densityScale = 1.0): {
         thin: 0.08,
         gloss: 0.08,
         size: 1.20,
-        order: 0.28 + v * 0.06,
+        order: 0.39 + v * 0.04,
       };
     },
     builder,
     [0, 0.15, 0],
     3350,
-    0.3,
+    0.39,
     0.75
   );
 
-  // Cream-blush waist ribbon bow cleanly seated on waist exterior
+  // Stage 1 (0.01..0.16): Cream-blush waist ribbon bow cleanly seated on waist exterior
   addWovenBowSplats(
     builder,
     waistY,
@@ -341,7 +343,7 @@ export function buildLilyBouquetGeometry(densityScale = 1.0): {
     [0.88, 0.74, 0.77],
     [0.98, 0.93, 0.94],
     false,
-    0.34,
+    0.01,
     3600
   );
 
@@ -377,7 +379,7 @@ export function buildLilyBouquetGeometry(densityScale = 1.0): {
       builder,
       [ca * 0.85, 0.18, sa * 0.85],
       2600 + i * 29,
-      0.38 + (i / 12) * 0.14
+      0.44 + (i / 12) * 0.10
     );
   }
 
@@ -416,17 +418,17 @@ export function buildLilyBouquetGeometry(densityScale = 1.0): {
       r.s,
       r.pal,
       1400 + idx * 140,
-      0.50 + idx * 0.025,
+      0.55 + idx * 0.022,
       sc
     );
   });
 
   // 4. 5 Elevated Spotted Pink Stargazer Lilies arching gracefully OVER the roses
-  addStargazerLilySplats(builder, 0.0, 0.90, 0.22, 0.0, 0.68, 0.73, 0.98, 100, 0.74, sc);
-  addStargazerLilySplats(builder, -0.68, 0.76, 0.18, -0.58, 0.64, 0.50, 0.90, 300, 0.78, sc);
-  addStargazerLilySplats(builder, 0.68, 0.74, 0.16, 0.58, 0.62, 0.52, 0.90, 500, 0.81, sc);
-  addStargazerLilySplats(builder, -0.34, 1.08, -0.36, -0.32, 0.86, -0.38, 0.86, 700, 0.84, sc);
-  addStargazerLilySplats(builder, 0.36, 1.06, -0.36, 0.32, 0.86, -0.38, 0.86, 900, 0.87, sc);
+  addStargazerLilySplats(builder, 0.0, 0.90, 0.22, 0.0, 0.68, 0.73, 0.98, 100, 0.78, sc);
+  addStargazerLilySplats(builder, -0.68, 0.76, 0.18, -0.58, 0.64, 0.50, 0.90, 300, 0.82, sc);
+  addStargazerLilySplats(builder, 0.68, 0.74, 0.16, 0.58, 0.62, 0.52, 0.90, 500, 0.85, sc);
+  addStargazerLilySplats(builder, -0.34, 1.08, -0.36, -0.32, 0.86, -0.38, 0.86, 700, 0.88, sc);
+  addStargazerLilySplats(builder, 0.36, 1.06, -0.36, 0.32, 0.86, -0.38, 0.86, 900, 0.91, sc);
 
   return {
     geometry: builder.toBufferGeometry(),

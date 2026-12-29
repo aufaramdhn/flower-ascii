@@ -294,7 +294,7 @@ export function addWovenBowSplats(
     builder,
     [0, 0.2, 0.9],
     seedOffset + 23,
-    orderVal
+    orderVal + 0.04
   );
 
   // Two wide sculpted 3D bow loops + two flowing swallowtail tails
@@ -336,7 +336,7 @@ export function addWovenBowSplats(
       builder,
       [side * 0.85, 0.22, 0.65],
       seedOffset + (side < 0 ? 37 : 53),
-      orderVal
+      orderVal + 0.07
     );
 
     // Swallowtail ribbon tail
@@ -374,7 +374,7 @@ export function addWovenBowSplats(
       builder,
       [side * 0.65, -0.45, 0.75],
       seedOffset + (side < 0 ? 71 : 89),
-      orderVal
+      orderVal + 0.11
     );
   }
 }

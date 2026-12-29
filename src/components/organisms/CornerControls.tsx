@@ -4,6 +4,7 @@ import {
   IconAscii,
   IconHelp,
   IconPoints,
+  IconReplay,
   IconReset,
   IconShatter,
   IconSun,
@@ -19,6 +20,7 @@ export interface CornerControlsProps {
   onToggleMode: () => void;
   onToggleMood: () => void;
   onToggleShatter: () => void;
+  onReplayEntrance: () => void;
   onResetCamera: () => void;
   onToggleGuide: () => void;
 }
@@ -32,6 +34,7 @@ export function CornerControls({
   onToggleMode,
   onToggleMood,
   onToggleShatter,
+  onReplayEntrance,
   onResetCamera,
   onToggleGuide,
 }: CornerControlsProps) {
@@ -70,6 +73,15 @@ export function CornerControls({
         onClick={onToggleShatter}
       >
         <IconShatter />
+      </IconButton>
+
+      <IconButton
+        id="btn-replay"
+        tooltip="Replay bloom"
+        aria-label="Replay entrance animation"
+        onClick={onReplayEntrance}
+      >
+        <IconReplay />
       </IconButton>
 
       <IconButton

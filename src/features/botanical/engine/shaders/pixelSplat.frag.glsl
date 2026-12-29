@@ -5,6 +5,7 @@ uniform vec3 uCursorPos;
 uniform float uCursorActive;
 uniform vec3 uButterflyPos;
 uniform float uButterflyActive;
+uniform vec3 uButterflyColor;
 uniform vec3 uPulseOrigin;
 uniform float uPulseAge;
 
@@ -64,11 +65,11 @@ void main() {
     lit += mix(vec3(1.0, 0.92, 0.82), vec3(1.0, 0.74, 0.38), uDusk) * spot * 0.14 * albedo;
   }
 
-  // Cool iridescent bounce light from flying Blue Morpho Butterfly (Lily Bouquet)
+  // Iridescent bounce light from flying butterfly (azure on Lily Bouquet, pearl-gold on Pastel Bouquet)
   if (uButterflyActive > 0.01) {
     float db = length(vWorldPos - uButterflyPos);
     float glow = smoothstep(1.25, 0.0, db) * uButterflyActive;
-    lit += vec3(0.18, 0.58, 0.96) * glow * 0.36;
+    lit += uButterflyColor * glow * 0.34;
   }
 
   // Expanding tap bloom light pulse wave

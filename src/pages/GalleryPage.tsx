@@ -30,7 +30,24 @@ export function GalleryPage() {
         />
       }
       telemetry={<TelemetryChip mode={g.mode} zoom={g.zoom} />}
-      calmBadge={g.calmMode ? <div className="calm-badge" role="status">Calm motion active</div> : undefined}
+      calmBadge={
+        g.osReducedMotion || g.calmMode ? (
+          <button
+            type="button"
+            id="btn-calm-toggle"
+            className="calm-badge"
+            aria-pressed={g.calmMode}
+            aria-label={
+              g.calmMode
+                ? "Calm motion active, click to enable full motion"
+                : "Full motion active, click to restore calm motion"
+            }
+            onClick={g.toggleCalmMode}
+          >
+            {g.calmMode ? "Calm motion: On" : "Full motion: On"}
+          </button>
+        ) : undefined
+      }
       dock={<SceneDock specimens={g.specimens} activeId={g.activeId} onSelect={g.selectSpecimen} />}
       controls={
         <CornerControls
@@ -42,6 +59,7 @@ export function GalleryPage() {
           onToggleMode={g.toggleMode}
           onToggleMood={g.toggleMood}
           onToggleShatter={g.toggleShatter}
+          onReplayEntrance={g.replayEntrance}
           onResetCamera={g.resetCamera}
           onToggleGuide={g.toggleGuide}
         />

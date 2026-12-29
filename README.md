@@ -2,13 +2,14 @@
 
 Galeri bunga 3D prosedural interaktif berbasis **React 19, TypeScript, Tailwind CSS v4, dan Three.js (WebGL2 + Custom GLSL)**. Seluruh geometri dan animasi berjalan langsung di GPU dalam satu kanvas layar penuh 60 FPS tanpa aset model 3D eksternal.
 
-## 3 Spesimen Utama
+## 4 Spesimen Utama
 
 | Spesimen | Engine Grafis | Fitur Khas |
 | :--- | :--- | :--- |
+| **Pastel Bouquet** (*Lilium, Rosa alba & Tulipa*) | Engine B: Z-Buffered Pixel Splats (~150k titik) + Kupu-kupu Pearl-Gold | 4 lily putih-blush Casablanca, 6 mawar putih 17 kelopak, 9 kuncup tulip pink belum mekar, kertas origami linen-krem & sage, pita sutra sampanye, dan kupu-kupu pearl-gold pengikut kursor |
 | **Glass Rose** (*Rosa vitrea*) | Engine A: Object-Space Micro-Glyph Cloud (~39k titik) | 21 kelopak mawar mekar lebar, stroke kaligrafi ASCII mengikuti kurva 3D, morfing `Bud -> Full Bloom`, *petal-arc shatter*, shimmer air dan refleksi cermin |
 | **Dusk Daisies** (*Bellis vespera*) | Engine B: Z-Buffered Pixel Splats (~130k titik) + *Raymarched Depth Self-Shadow* | 17 daisy putih dengan pusat emas phyllotaxis, pita anyaman emas *crosshatch*, dan transisi pencahayaan **Midnight** ke **Golden Dusk** |
-| **Lily Bouquet** (*Lilium noctis*) | Engine B: Z-Buffered Pixel Splats (~140k titik) + Kupu-kupu Piksel (~2.2k titik) | 5 lily Stargazer pink berbintik, 8 mawar spiral 17 kelopak, daun lingkar luar, kertas origami 3 sudut satu cangkang, perakitan bertahap, dan **kupu-kupu biru Morpho** pengikut kursor |
+| **Lily Bouquet** (*Lilium noctis*) | Engine B: Z-Buffered Pixel Splats (~158k titik) + Kupu-kupu Piksel (~2.2k titik) | 5 lily Stargazer pink berbintik, 8 mawar spiral 17 kelopak, daun lingkar luar, kertas origami 3 sudut satu cangkang, perakitan bertahap, dan **kupu-kupu biru Morpho** pengikut kursor |
 
 ## Interaksi Kursor & Sentuh
 

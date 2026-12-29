@@ -39,8 +39,9 @@ void main() {
   vSeed = aSeed;
   vVisible = 1.0;
 
-  // Staggered entrance assembly (Video 1: paper -> stems/leaves -> roses -> lilies)
+  // Staggered entrance assembly: ribbon -> wrap -> leaves & stems -> roses -> tulips -> lilies
   float appear = 1.0;
+  float localT = 1.0;
   vec3 pos = position;
   if (uIsDaisies > 0.5) {
     // Organic Bud -> Bloom unfurling (Video 2 00:00 -> 00:03)
@@ -48,15 +49,21 @@ void main() {
     pos = mix(aBudPos, position, bloomEase);
     appear = smoothstep(0.0, 0.25, uAssemble);
   } else {
-    float localT = smoothstep(aOrder * 0.65, aOrder * 0.65 + 0.35, uAssemble);
-    float ease = 1.0 - (1.0 - localT) * (1.0 - localT);
-    vec3 drift = aShatterDir * (1.0 - ease) * 0.95 + vec3(
-      sin(aSeed * 29.0) * 0.3,
-      (aSeed - 0.5) * 0.4,
-      cos(aSeed * 19.0) * 0.3
-    ) * (1.0 - ease);
-    pos = position + drift;
-    appear = smoothstep(0.0, 0.12, localT);
+    float startT = aOrder * 0.82;
+    localT = smoothstep(startT, startT + 0.18, uAssemble);
+    float ease = 1.0 - pow(max(0.0001, 1.0 - localT), 3.0);
+    float motionScale = 1.0 - uCalm;
+    float swirlAng = (1.0 - ease) * 0.95 * motionScale;
+    float sc = cos(swirlAng);
+    float ss = sin(swirlAng);
+    vec3 swirled = vec3(
+      position.x * sc - position.z * ss,
+      position.y,
+      position.x * ss + position.z * sc
+    );
+    vec3 drift = (1.0 - ease) * (aShatterDir * 0.55 * motionScale + vec3(0.0, -0.18 * (0.25 + 0.75 * motionScale), 0.0));
+    pos = swirled + drift;
+    appear = smoothstep(0.0, 0.14, localT);
   }
 
   if (appear < 0.05) {
@@ -109,5 +116,6 @@ void main() {
   float persp = 5.4 / max(1.0, -mvPos.z);
   float zoomScale = clamp(0.95 + (uZoom - 1.0) * 0.28, 0.85, 1.55);
   float basePx = 3.25 * aSize * uDensityCompensation;
-  gl_PointSize = clamp(basePx * persp * uPixelRatio * zoomScale, 2.0, 14.0);
+  float sizeGrow = uIsDaisies > 0.5 ? 1.0 : mix(0.42, 1.0, localT);
+  gl_PointSize = clamp(basePx * persp * uPixelRatio * zoomScale * sizeGrow, 2.0, 14.0);
 }

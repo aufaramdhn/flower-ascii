@@ -13,13 +13,24 @@ import {
   GLASS_ROSE_FLOOR_Y,
 } from "@/features/botanical/domain/glassRoseGeometry";
 import { buildLilyBouquetGeometry } from "@/features/botanical/domain/lilyBouquetGeometry";
+import {
+  buildBokehFirefliesGeometry,
+  buildDriftingPetalsGeometry,
+} from "@/features/botanical/domain/pastelAmbientGeometry";
+import { buildPastelBouquetGeometry } from "@/features/botanical/domain/pastelBouquetGeometry";
 import { createGlyphAtlasTexture } from "@/lib/glyphAtlas";
 import { MOTION } from "@/lib/motion";
 import asciiPassVert from "./shaders/asciiPass.vert.glsl?raw";
+import bokehFirefliesFrag from "./shaders/bokehFireflies.frag.glsl?raw";
+import bokehFirefliesVert from "./shaders/bokehFireflies.vert.glsl?raw";
 import butterflySplatFrag from "./shaders/butterflySplat.frag.glsl?raw";
 import butterflySplatVert from "./shaders/butterflySplat.vert.glsl?raw";
+import driftingPetalsFrag from "./shaders/driftingPetals.frag.glsl?raw";
+import driftingPetalsVert from "./shaders/driftingPetals.vert.glsl?raw";
 import embersFrag from "./shaders/embers.frag.glsl?raw";
 import embersVert from "./shaders/embers.vert.glsl?raw";
+import fairyTrailFrag from "./shaders/fairyTrail.frag.glsl?raw";
+import fairyTrailVert from "./shaders/fairyTrail.vert.glsl?raw";
 import glassGlyphFrag from "./shaders/glassGlyph.frag.glsl?raw";
 import glassGlyphVert from "./shaders/glassGlyph.vert.glsl?raw";
 import pixelShadowPassFrag from "./shaders/pixelShadowPass.frag.glsl?raw";
@@ -86,8 +97,24 @@ export class BotanicalEngine {
   private roseMats: THREE.ShaderMaterial[] = [];
   private daisiesMat: THREE.ShaderMaterial | null = null;
   private lilyMat: THREE.ShaderMaterial | null = null;
-  private butterflyPts: THREE.Points | null = null;
-  private butterflyMat: THREE.ShaderMaterial | null = null;
+  private pastelMat: THREE.ShaderMaterial | null = null;
+  private lilyButterflyPts: THREE.Points | null = null;
+  private lilyButterflyMat: THREE.ShaderMaterial | null = null;
+  private pastelButterflyPts: THREE.Points | null = null;
+  private pastelCompanionPts: THREE.Points | null = null;
+  private pastelButterflyMat: THREE.ShaderMaterial | null = null;
+  private pastelPetalsMat: THREE.ShaderMaterial | null = null;
+  private pastelBokehMat: THREE.ShaderMaterial | null = null;
+  private pastelTrailMat: THREE.ShaderMaterial | null = null;
+  private pastelTrailGeo: THREE.BufferGeometry | null = null;
+
+  private readonly trailCount = 140;
+  private trailPos = new Float32Array(140 * 3);
+  private trailBirth = new Float32Array(140).fill(-99);
+  private trailDrift = new Float32Array(140 * 3);
+  private trailSeed = new Float32Array(140);
+  private trailCursor = 0;
+  private trailEmitAccum = 0;
 
   private canvas: HTMLCanvasElement;
   private callbacks: EngineCallbacks;
@@ -100,11 +127,11 @@ export class BotanicalEngine {
   private readonly densityComp: number;
   private readonly shadowSteps: number;
 
-  private activeSpecimen: SpecimenId = "rose";
-  private yaw: number = MOTION.DEFAULT_YAW;
-  private pitch: number = MOTION.DEFAULT_PITCH;
-  private targetYaw: number = MOTION.DEFAULT_YAW;
-  private targetPitch: number = MOTION.DEFAULT_PITCH;
+  private activeSpecimen: SpecimenId = "pastel";
+  private yaw: number = 0.16;
+  private pitch: number = 0.20;
+  private targetYaw: number = 0.16;
+  private targetPitch: number = 0.20;
   private velYaw = 0;
   private velPitch = 0;
   private zoom: number = MOTION.DEFAULT_ZOOM;
@@ -129,8 +156,11 @@ export class BotanicalEngine {
   private pulseOrigin = new THREE.Vector3(0, 0.35, 0);
   private pulseAge = -1;
 
-  private bfPos = new THREE.Vector3(0.95, 0.92, 0.88);
+  private bfPos = new THREE.Vector3(2.4, 1.85, 1.6);
   private bfVel = new THREE.Vector3(0, 0, 0);
+  private bf2Pos = new THREE.Vector3(-2.4, 1.65, 1.4);
+  private bf2Vel = new THREE.Vector3(0, 0, 0);
+  private bfAppear = 0;
 
   private raycaster = new THREE.Raycaster();
   private ndc = new THREE.Vector2();
@@ -229,8 +259,8 @@ export class BotanicalEngine {
     this.embersPoints.renderOrder = 2;
     this.scene.add(this.embersPoints);
 
-    // Pre-build Engine A Glass Rose
-    this.ensureSpecimen("rose");
+    // Pre-build featured Pastel Bouquet (default first tab)
+    this.ensureSpecimen("pastel");
 
     // Composer pipeline switches cleanly between Engine A and Engine B
     this.composer = new EffectComposer(this.renderer);
@@ -246,6 +276,8 @@ export class BotanicalEngine {
         uCameraNear: { value: this.camera.near },
         uCameraFar: { value: this.camera.far },
         uDusk: { value: 0 },
+        uTime: { value: 0 },
+        uCalm: { value: 0 },
         uBgStyle: { value: 1 },
         uAltMode: { value: 0 },
         uShadowSteps: { value: this.shadowSteps },
@@ -267,7 +299,7 @@ export class BotanicalEngine {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
-    this.applySpecimenProfile("rose");
+    this.applySpecimenProfile("pastel");
     this.resize(width, height);
     this.lastTime = performance.now();
     this.rafId = requestAnimationFrame(this.tick);
@@ -340,6 +372,7 @@ export class BotanicalEngine {
           uCursorActive: { value: this.cursorActive },
           uButterflyPos: { value: new THREE.Vector3(0, 10, 0) },
           uButterflyActive: { value: 0 },
+          uButterflyColor: { value: new THREE.Color(0.0, 0.0, 0.0) },
           uPulseOrigin: { value: this.pulseOrigin.clone() },
           uPulseAge: { value: this.pulseAge },
         },
@@ -352,6 +385,142 @@ export class BotanicalEngine {
       group.add(new THREE.Points(geometry, mat));
       geometries.push(geometry);
       materials.push(mat);
+    } else if (id === "pastel") {
+      // Engine B: Korean Soft Pastel Bouquet (Casablanca Lilies, White Roses, Closed Tulip Buds, Pearl-Gold Butterfly)
+      const { geometry } = buildPastelBouquetGeometry(this.densityScale);
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: pixelSplatVert,
+        fragmentShader: pixelSplatFrag,
+        uniforms: {
+          uTime: { value: this.elapsed },
+          uBloom: { value: 1.0 },
+          uAssemble: { value: this.assemble },
+          uShatter: { value: this.shatter },
+          uCalm: { value: this.calm ? 1 : 0 },
+          uDusk: { value: this.dusk },
+          uPixelRatio: { value: this.dpr },
+          uZoom: { value: this.zoom },
+          uDensityCompensation: { value: this.densityComp },
+          uIsDaisies: { value: 0 },
+          uCursorPos: { value: this.cursorPos.clone() },
+          uCursorVel: { value: this.cursorVel.clone() },
+          uCursorActive: { value: this.cursorActive },
+          uButterflyPos: { value: this.bfPos.clone() },
+          uButterflyActive: { value: 0 },
+          uButterflyColor: { value: new THREE.Color(0.96, 0.80, 0.48) },
+          uPulseOrigin: { value: this.pulseOrigin.clone() },
+          uPulseAge: { value: this.pulseAge },
+        },
+        transparent: false,
+        depthWrite: true,
+        depthTest: true,
+      });
+      this.pastelMat = mat;
+      group.position.set(0, -0.02, 0);
+      group.add(new THREE.Points(geometry, mat));
+
+      const bfGeo = buildButterflyGeometry("pearl");
+      const bfMat = new THREE.ShaderMaterial({
+        vertexShader: butterflySplatVert,
+        fragmentShader: butterflySplatFrag,
+        uniforms: {
+          uTime: { value: this.elapsed },
+          uCalm: { value: this.calm ? 1 : 0 },
+          uPixelRatio: { value: this.dpr },
+          uZoom: { value: this.zoom },
+          uAppear: { value: 0 },
+        },
+        transparent: false,
+        depthWrite: true,
+        depthTest: true,
+      });
+      this.pastelButterflyMat = bfMat;
+      this.pastelButterflyPts = new THREE.Points(bfGeo, bfMat);
+      this.pastelButterflyPts.position.copy(this.bfPos);
+      this.pastelButterflyPts.scale.setScalar(1.26);
+      this.pastelCompanionPts = new THREE.Points(bfGeo, bfMat);
+      this.pastelCompanionPts.position.copy(this.bf2Pos);
+      this.pastelCompanionPts.scale.setScalar(0.86);
+      group.add(this.pastelButterflyPts, this.pastelCompanionPts);
+
+      // Romantic Fairy Garden ambient layers (exclusive to Pastel Bouquet)
+      const petalsGeo = buildDriftingPetalsGeometry(Math.max(24, Math.round(48 * this.densityScale)));
+      const petalsMat = new THREE.ShaderMaterial({
+        vertexShader: driftingPetalsVert,
+        fragmentShader: driftingPetalsFrag,
+        uniforms: {
+          uTime: { value: this.elapsed },
+          uCalm: { value: this.calm ? 1 : 0 },
+          uDusk: { value: this.dusk },
+          uCursorPos: { value: this.cursorPos.clone() },
+          uCursorVel: { value: this.cursorVel.clone() },
+          uCursorActive: { value: this.cursorActive },
+        },
+        side: THREE.DoubleSide,
+        depthWrite: true,
+        depthTest: true,
+      });
+      this.pastelPetalsMat = petalsMat;
+      const petalsMesh = new THREE.Mesh(petalsGeo, petalsMat);
+      petalsMesh.frustumCulled = false;
+      group.add(petalsMesh);
+
+      const bokehGeo = buildBokehFirefliesGeometry(Math.max(40, Math.round(75 * this.densityScale)));
+      const bokehMat = new THREE.ShaderMaterial({
+        vertexShader: bokehFirefliesVert,
+        fragmentShader: bokehFirefliesFrag,
+        uniforms: {
+          uTime: { value: this.elapsed },
+          uCalm: { value: this.calm ? 1 : 0 },
+          uDusk: { value: this.dusk },
+          uPixelRatio: { value: this.dpr },
+          uZoom: { value: this.zoom },
+          uCursorPos: { value: this.cursorPos.clone() },
+          uCursorActive: { value: this.cursorActive },
+          uPulseOrigin: { value: this.pulseOrigin.clone() },
+          uPulseAge: { value: this.pulseAge },
+        },
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+      });
+      this.pastelBokehMat = bokehMat;
+      const bokehPts = new THREE.Points(bokehGeo, bokehMat);
+      bokehPts.frustumCulled = false;
+      bokehPts.renderOrder = 1;
+      group.add(bokehPts);
+
+      this.trailBirth.fill(-99);
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute("position", new THREE.BufferAttribute(this.trailPos, 3));
+      trailGeo.setAttribute("aBirthTime", new THREE.BufferAttribute(this.trailBirth, 1));
+      trailGeo.setAttribute("aDrift", new THREE.BufferAttribute(this.trailDrift, 3));
+      trailGeo.setAttribute("aSeed", new THREE.BufferAttribute(this.trailSeed, 1));
+      trailGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 8.0);
+      this.pastelTrailGeo = trailGeo;
+      const trailMat = new THREE.ShaderMaterial({
+        vertexShader: fairyTrailVert,
+        fragmentShader: fairyTrailFrag,
+        uniforms: {
+          uTime: { value: this.elapsed },
+          uDusk: { value: this.dusk },
+          uPixelRatio: { value: this.dpr },
+          uZoom: { value: this.zoom },
+        },
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+      });
+      this.pastelTrailMat = trailMat;
+      const trailPts = new THREE.Points(trailGeo, trailMat);
+      trailPts.frustumCulled = false;
+      trailPts.renderOrder = 3;
+      group.add(trailPts);
+
+      geometries.push(geometry, bfGeo, petalsGeo, bokehGeo, trailGeo);
+      materials.push(mat, bfMat, petalsMat, bokehMat, trailMat);
     } else {
       // Engine B: ~140,000 Z-Buffered Pixel Splats + Origami Wrap + Pixel Blue Butterfly (desktop, scaled on mobile)
       const { geometry } = buildLilyBouquetGeometry(this.densityScale);
@@ -373,7 +542,8 @@ export class BotanicalEngine {
           uCursorVel: { value: this.cursorVel.clone() },
           uCursorActive: { value: this.cursorActive },
           uButterflyPos: { value: this.bfPos.clone() },
-          uButterflyActive: { value: 1 },
+          uButterflyActive: { value: 0 },
+          uButterflyColor: { value: new THREE.Color(0.18, 0.58, 0.96) },
           uPulseOrigin: { value: this.pulseOrigin.clone() },
           uPulseAge: { value: this.pulseAge },
         },
@@ -385,7 +555,7 @@ export class BotanicalEngine {
       group.position.set(0, 0.06, 0);
       group.add(new THREE.Points(geometry, mat));
 
-      const bfGeo = buildButterflyGeometry();
+      const bfGeo = buildButterflyGeometry("morpho");
       const bfMat = new THREE.ShaderMaterial({
         vertexShader: butterflySplatVert,
         fragmentShader: butterflySplatFrag,
@@ -394,16 +564,17 @@ export class BotanicalEngine {
           uCalm: { value: this.calm ? 1 : 0 },
           uPixelRatio: { value: this.dpr },
           uZoom: { value: this.zoom },
+          uAppear: { value: 0 },
         },
         transparent: false,
         depthWrite: true,
         depthTest: true,
       });
-      this.butterflyMat = bfMat;
-      this.butterflyPts = new THREE.Points(bfGeo, bfMat);
-      this.butterflyPts.position.copy(this.bfPos);
-      this.butterflyPts.scale.setScalar(1.22);
-      group.add(this.butterflyPts);
+      this.lilyButterflyMat = bfMat;
+      this.lilyButterflyPts = new THREE.Points(bfGeo, bfMat);
+      this.lilyButterflyPts.position.copy(this.bfPos);
+      this.lilyButterflyPts.scale.setScalar(1.22);
+      group.add(this.lilyButterflyPts);
 
       geometries.push(geometry, bfGeo);
       materials.push(mat, bfMat);
@@ -439,6 +610,17 @@ export class BotanicalEngine {
       this.bloomPass.threshold = 0.84;
       this.embersMat.uniforms.uTintA.value.setRGB(1.0, 0.78, 0.36);
       this.embersMat.uniforms.uTintB.value.setRGB(1.0, 0.95, 0.74);
+    } else if (id === "pastel") {
+      this.renderPass.enabled = false;
+      this.pixelShadowPass.enabled = true;
+      this.pixelShadowPass.uniforms.uBgStyle.value = 3;
+      this.pixelShadowPass.uniforms.uAltMode.value = isAscii ? 0 : 1;
+      this.backdropMesh.visible = false;
+      this.bloomPass.strength = 0.14;
+      this.bloomPass.radius = 0.28;
+      this.bloomPass.threshold = 0.78;
+      this.embersMat.uniforms.uTintA.value.setRGB(1.0, 0.82, 0.72);
+      this.embersMat.uniforms.uTintB.value.setRGB(1.0, 0.96, 0.88);
     } else {
       this.renderPass.enabled = false;
       this.pixelShadowPass.enabled = true;
@@ -453,6 +635,31 @@ export class BotanicalEngine {
     }
   }
 
+  private resetPastelTrails(): void {
+    this.trailBirth.fill(-99);
+    this.trailEmitAccum = 0;
+    if (this.pastelTrailGeo) {
+      const attr = this.pastelTrailGeo.getAttribute("aBirthTime") as THREE.BufferAttribute;
+      attr.needsUpdate = true;
+    }
+  }
+
+  private emitTrailSpark(src: THREE.Vector3): void {
+    const i = this.trailCursor;
+    this.trailCursor = (this.trailCursor + 1) % this.trailCount;
+    const jx = (Math.random() - 0.5) * 0.14;
+    const jy = (Math.random() - 0.5) * 0.12;
+    const jz = (Math.random() - 0.5) * 0.14;
+    this.trailPos[i * 3] = src.x + jx;
+    this.trailPos[i * 3 + 1] = src.y + jy;
+    this.trailPos[i * 3 + 2] = src.z + jz;
+    this.trailBirth[i] = this.elapsed;
+    this.trailDrift[i * 3] = (Math.random() - 0.5) * 0.24;
+    this.trailDrift[i * 3 + 1] = 0.04 + Math.random() * 0.16;
+    this.trailDrift[i * 3 + 2] = (Math.random() - 0.5) * 0.24;
+    this.trailSeed[i] = Math.random();
+  }
+
   public setSpecimen(id: SpecimenId): void {
     if (this.activeSpecimen === id) return;
     this.activeSpecimen = id;
@@ -462,12 +669,18 @@ export class BotanicalEngine {
       res.group.visible = key === id;
     });
 
-    this.assemble = id === "lily" ? 0.0 : 1.0;
+    this.assemble = id === "lily" || id === "pastel" ? 0.0 : 1.0;
     this.bloom = id === "rose" ? 0.14 : id === "daisies" ? 0.04 : 1.0;
     this.bloomGoal = 1.0;
     this.shatter = 0;
     this.shatterGoal = 0;
     this.wasShattered = false;
+    this.bfPos.set(2.4, 1.85, 1.6);
+    this.bfVel.set(0, 0, 0);
+    this.bf2Pos.set(-2.4, 1.65, 1.4);
+    this.bf2Vel.set(0, 0, 0);
+    this.bfAppear = 0.0;
+    this.resetPastelTrails();
     this.targetYaw = id === "rose" ? MOTION.DEFAULT_YAW : 0.16;
     this.targetPitch = id === "rose" ? MOTION.DEFAULT_PITCH : 0.20;
     this.targetZoom = MOTION.DEFAULT_ZOOM;
@@ -501,7 +714,11 @@ export class BotanicalEngine {
     for (const m of this.roseMats) m.uniforms.uPixelRatio.value = this.dpr;
     if (this.daisiesMat) this.daisiesMat.uniforms.uPixelRatio.value = this.dpr;
     if (this.lilyMat) this.lilyMat.uniforms.uPixelRatio.value = this.dpr;
-    if (this.butterflyMat) this.butterflyMat.uniforms.uPixelRatio.value = this.dpr;
+    if (this.pastelMat) this.pastelMat.uniforms.uPixelRatio.value = this.dpr;
+    if (this.lilyButterflyMat) this.lilyButterflyMat.uniforms.uPixelRatio.value = this.dpr;
+    if (this.pastelButterflyMat) this.pastelButterflyMat.uniforms.uPixelRatio.value = this.dpr;
+    if (this.pastelBokehMat) this.pastelBokehMat.uniforms.uPixelRatio.value = this.dpr;
+    if (this.pastelTrailMat) this.pastelTrailMat.uniforms.uPixelRatio.value = this.dpr;
   }
 
   public setRenderMode(mode: RenderMode): void {
@@ -534,12 +751,33 @@ export class BotanicalEngine {
     for (const m of this.roseMats) m.uniforms.uCalm.value = val;
     if (this.daisiesMat) this.daisiesMat.uniforms.uCalm.value = val;
     if (this.lilyMat) this.lilyMat.uniforms.uCalm.value = val;
-    if (this.butterflyMat) this.butterflyMat.uniforms.uCalm.value = val;
+    if (this.pastelMat) this.pastelMat.uniforms.uCalm.value = val;
+    if (this.lilyButterflyMat) this.lilyButterflyMat.uniforms.uCalm.value = val;
+    if (this.pastelButterflyMat) this.pastelButterflyMat.uniforms.uCalm.value = val;
+    if (this.pastelPetalsMat) this.pastelPetalsMat.uniforms.uCalm.value = val;
+    if (this.pastelBokehMat) this.pastelBokehMat.uniforms.uCalm.value = val;
+    this.pixelShadowPass.uniforms.uCalm.value = val;
     this.embersMat.uniforms.uCalm.value = val;
-    if (calm) {
+  }
+
+  public replayEntrance(): void {
+    if (this.activeSpecimen === "pastel" || this.activeSpecimen === "lily") {
+      this.assemble = 0.0;
       this.bloom = 1.0;
+    } else {
       this.assemble = 1.0;
+      this.bloom = this.activeSpecimen === "rose" ? 0.14 : 0.04;
     }
+    this.bloomGoal = 1.0;
+    this.shatter = 0;
+    this.shatterGoal = 0;
+    this.wasShattered = false;
+    this.bfPos.set(2.4, 1.85, 1.6);
+    this.bfVel.set(0, 0, 0);
+    this.bf2Pos.set(-2.4, 1.65, 1.4);
+    this.bf2Vel.set(0, 0, 0);
+    this.bfAppear = 0.0;
+    this.resetPastelTrails();
   }
 
   public setDragging(dragging: boolean): void {
@@ -596,17 +834,16 @@ export class BotanicalEngine {
     this.lastTime = now;
     this.elapsed += this.calm ? dt * 0.25 : dt;
 
-    // Staggered assembly for Lily Bouquet (Video 1: paper -> leaves -> roses -> lilies)
-    if (this.activeSpecimen === "lily") {
-      this.assemble = Math.min(1, this.assemble + dt * (this.calm ? 3.0 : 0.48));
+    // Staggered ~5.1s entrance for Lily Bouquet & Pastel Bouquet (calm mode keeps soft fade-in, zero swirl)
+    if (this.activeSpecimen === "lily" || this.activeSpecimen === "pastel") {
+      this.assemble = Math.min(1, this.assemble + dt * 0.195);
     } else {
-      this.assemble = Math.min(1, this.assemble + dt * (this.calm ? 3.0 : 1.0));
+      this.assemble = Math.min(1, this.assemble + dt * 1.0);
     }
 
     // Organic Bud -> Bloom opening for Glass Rose (Video 3) & Dusk Daisies (Video 2)
     if (this.activeSpecimen === "rose" || this.activeSpecimen === "daisies") {
-      const bloomRate = this.calm ? 5.0 : 0.72;
-      this.bloom += (this.bloomGoal - this.bloom) * Math.min(1, dt * bloomRate);
+      this.bloom += (this.bloomGoal - this.bloom) * Math.min(1, dt * 0.72);
     }
 
     if (!this.isDragging && !this.calm) {
@@ -625,11 +862,21 @@ export class BotanicalEngine {
       this.callbacks.onZoomChange?.(this.zoom);
     }
 
-    const portraitBoost = this.camera.aspect < 0.85 ? 1.0 + (0.85 - this.camera.aspect) * 1.15 : 1.0;
-    const baseDist = this.activeSpecimen === "rose" ? 5.65 : 5.75;
+    const portraitSlope = this.activeSpecimen === "pastel" ? 2.18 : 1.15;
+    const portraitBoost =
+      this.camera.aspect < 0.85 ? 1.0 + (0.85 - this.camera.aspect) * portraitSlope : 1.0;
+    const baseDist =
+      this.activeSpecimen === "pastel" ? 7.20 : this.activeSpecimen === "rose" ? 5.65 : 5.75;
     const distance = (baseDist * portraitBoost) / this.zoom;
     const cp = Math.cos(this.pitch);
-    const targetY = this.camera.aspect < 0.85 ? -0.24 : -0.16;
+    const targetY =
+      this.activeSpecimen === "pastel"
+        ? this.camera.aspect < 0.85
+          ? -0.10
+          : -0.10
+        : this.camera.aspect < 0.85
+          ? -0.24
+          : -0.16;
     this.camera.position.set(
       Math.sin(this.yaw) * cp * distance,
       Math.sin(this.pitch) * distance + targetY + 0.12,
@@ -670,7 +917,12 @@ export class BotanicalEngine {
       }
       this.composer.render();
     } else {
-      const mat = this.activeSpecimen === "daisies" ? this.daisiesMat : this.lilyMat;
+      const mat =
+        this.activeSpecimen === "daisies"
+          ? this.daisiesMat
+          : this.activeSpecimen === "pastel"
+            ? this.pastelMat
+            : this.lilyMat;
       if (mat) {
         mat.uniforms.uTime.value = this.elapsed;
         mat.uniforms.uBloom.value = this.bloom;
@@ -685,37 +937,124 @@ export class BotanicalEngine {
         mat.uniforms.uPulseAge.value = this.pulseAge;
       }
 
-      if (this.activeSpecimen === "lily" && this.lilyMat) {
+      const activeBfMat =
+        this.activeSpecimen === "pastel"
+          ? this.pastelButterflyMat
+          : this.activeSpecimen === "lily"
+            ? this.lilyButterflyMat
+            : null;
+      const activeBfPts =
+        this.activeSpecimen === "pastel"
+          ? this.pastelButterflyPts
+          : this.activeSpecimen === "lily"
+            ? this.lilyButterflyPts
+            : null;
+
+      if ((this.activeSpecimen === "lily" || this.activeSpecimen === "pastel") && mat) {
+        const isPastel = this.activeSpecimen === "pastel";
         const t = this.elapsed;
-        let goalX = Math.cos(t * 0.65) * 1.15;
-        let goalY = 1.02 + Math.sin(t * 1.3) * 0.24;
-        let goalZ = Math.sin(t * 0.65) * 0.92 + 0.22;
+        let goalX = isPastel ? Math.cos(t * 0.56) * 1.82 : Math.cos(t * 0.65) * 1.15;
+        let goalY = isPastel ? 1.18 + Math.sin(t * 1.12) * 0.34 : 1.06 + Math.sin(t * 1.3) * 0.24;
+        let goalZ = isPastel ? Math.sin(t * 0.56) * 1.05 + 0.56 : Math.sin(t * 0.65) * 0.92 + 0.24;
 
         if (this.cursorTargetActive > 0.5 && !this.calm) {
-          goalX = Math.max(-1.6, Math.min(1.6, this.cursorPos.x * 0.92));
-          goalY = Math.max(-0.5, Math.min(1.55, this.cursorPos.y * 0.92 + 0.12));
-          goalZ = 1.02 + Math.sin(t * 1.7) * 0.14;
+          const clampX = isPastel ? 2.1 : 1.6;
+          const clampY = isPastel ? 2.05 : 1.58;
+          goalX = Math.max(-clampX, Math.min(clampX, this.cursorPos.x * 0.92));
+          goalY = Math.max(-0.5, Math.min(clampY, this.cursorPos.y * 0.92 + 0.12));
+          goalZ = 1.06 + Math.sin(t * 1.7) * 0.14;
         }
 
-        this.bfVel.x += (goalX - this.bfPos.x) * dt * 4.2;
-        this.bfVel.y += (goalY - this.bfPos.y) * dt * 4.2;
-        this.bfVel.z += (goalZ - this.bfPos.z) * dt * 4.2;
-        this.bfVel.multiplyScalar(0.88);
-        this.bfPos.addScaledVector(this.bfVel, dt * 2.2);
+        const bfTargetAppear = this.assemble >= 0.72 ? 1.0 : 0.0;
+        this.bfAppear += (bfTargetAppear - this.bfAppear) * Math.min(1, dt * 2.6);
 
-        if (this.butterflyPts && this.butterflyMat) {
-          this.butterflyPts.position.copy(this.bfPos);
+        if (this.assemble >= 0.68) {
+          this.bfVel.x += (goalX - this.bfPos.x) * dt * 4.2;
+          this.bfVel.y += (goalY - this.bfPos.y) * dt * 4.2;
+          this.bfVel.z += (goalZ - this.bfPos.z) * dt * 4.2;
+          this.bfVel.multiplyScalar(0.88);
+          this.bfPos.addScaledVector(this.bfVel, dt * 2.2);
+        } else {
+          this.bfPos.set(2.4, 1.85, 1.6);
+          this.bfVel.set(0, 0, 0);
+        }
+
+        if (isPastel && this.pastelCompanionPts) {
+          if (this.assemble >= 0.70) {
+            const goal2X = -Math.cos(t * 0.46 + 0.9) * 1.84;
+            const goal2Y = 0.94 + Math.sin(t * 0.92 + 0.4) * 0.36;
+            const goal2Z = Math.sin(t * 0.46 + 0.9) * 0.96 + 0.50;
+            this.bf2Vel.x += (goal2X - this.bf2Pos.x) * dt * 3.8;
+            this.bf2Vel.y += (goal2Y - this.bf2Pos.y) * dt * 3.8;
+            this.bf2Vel.z += (goal2Z - this.bf2Pos.z) * dt * 3.8;
+            this.bf2Vel.multiplyScalar(0.88);
+            this.bf2Pos.addScaledVector(this.bf2Vel, dt * 2.1);
+          } else {
+            this.bf2Pos.set(-2.4, 1.65, 1.4);
+            this.bf2Vel.set(0, 0, 0);
+          }
+          this.pastelCompanionPts.position.copy(this.bf2Pos);
+          if (this.bf2Vel.length() > 0.02) {
+            this.pastelCompanionPts.rotation.y = Math.atan2(this.bf2Vel.x, this.bf2Vel.z);
+            this.pastelCompanionPts.rotation.x = Math.max(-0.35, Math.min(0.65, -this.bf2Vel.y * 0.28 + 0.28));
+            this.pastelCompanionPts.rotation.z = Math.max(-0.35, Math.min(0.35, -this.bf2Vel.x * 0.12));
+          }
+        }
+
+        if (activeBfPts && activeBfMat) {
+          activeBfPts.position.copy(this.bfPos);
           const speed = this.bfVel.length();
           if (speed > 0.02) {
-            this.butterflyPts.rotation.y = Math.atan2(this.bfVel.x, this.bfVel.z);
-            this.butterflyPts.rotation.x = Math.max(-0.45, Math.min(0.45, -this.bfVel.y * 0.28));
-            this.butterflyPts.rotation.z = Math.max(-0.35, Math.min(0.35, -this.bfVel.x * 0.12));
+            activeBfPts.rotation.y = Math.atan2(this.bfVel.x, this.bfVel.z);
+            activeBfPts.rotation.x = Math.max(
+              -0.35,
+              Math.min(0.65, -this.bfVel.y * 0.28 + (isPastel ? 0.28 : 0.0))
+            );
+            activeBfPts.rotation.z = Math.max(-0.35, Math.min(0.35, -this.bfVel.x * 0.12));
           }
-          this.butterflyMat.uniforms.uTime.value = this.elapsed;
-          this.butterflyMat.uniforms.uZoom.value = this.zoom;
+          activeBfMat.uniforms.uTime.value = this.elapsed;
+          activeBfMat.uniforms.uZoom.value = this.zoom;
+          activeBfMat.uniforms.uAppear.value = this.bfAppear;
         }
 
-        this.lilyMat.uniforms.uButterflyPos.value.copy(this.bfPos);
+        mat.uniforms.uButterflyPos.value.copy(this.bfPos);
+        mat.uniforms.uButterflyActive.value = this.bfAppear;
+
+        if (isPastel) {
+          if (this.pastelPetalsMat) {
+            this.pastelPetalsMat.uniforms.uTime.value = this.elapsed;
+            this.pastelPetalsMat.uniforms.uDusk.value = this.dusk;
+            this.pastelPetalsMat.uniforms.uCursorPos.value.copy(this.cursorPos);
+            this.pastelPetalsMat.uniforms.uCursorVel.value.copy(this.cursorVel);
+            this.pastelPetalsMat.uniforms.uCursorActive.value = this.cursorActive;
+          }
+          if (this.pastelBokehMat) {
+            this.pastelBokehMat.uniforms.uTime.value = this.elapsed;
+            this.pastelBokehMat.uniforms.uDusk.value = this.dusk;
+            this.pastelBokehMat.uniforms.uZoom.value = this.zoom;
+            this.pastelBokehMat.uniforms.uCursorPos.value.copy(this.cursorPos);
+            this.pastelBokehMat.uniforms.uCursorActive.value = this.cursorActive;
+            this.pastelBokehMat.uniforms.uPulseOrigin.value.copy(this.pulseOrigin);
+            this.pastelBokehMat.uniforms.uPulseAge.value = this.pulseAge;
+          }
+          if (this.pastelTrailMat && this.pastelTrailGeo) {
+            this.pastelTrailMat.uniforms.uTime.value = this.elapsed;
+            this.pastelTrailMat.uniforms.uDusk.value = this.dusk;
+            this.pastelTrailMat.uniforms.uZoom.value = this.zoom;
+            if (this.assemble >= 0.72) {
+              this.trailEmitAccum += dt;
+              if (this.trailEmitAccum >= 0.035) {
+                this.trailEmitAccum = 0;
+                this.emitTrailSpark(this.bfPos);
+                if (this.pastelCompanionPts) this.emitTrailSpark(this.bf2Pos);
+                (this.pastelTrailGeo.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+                (this.pastelTrailGeo.getAttribute("aBirthTime") as THREE.BufferAttribute).needsUpdate = true;
+                (this.pastelTrailGeo.getAttribute("aDrift") as THREE.BufferAttribute).needsUpdate = true;
+                (this.pastelTrailGeo.getAttribute("aSeed") as THREE.BufferAttribute).needsUpdate = true;
+              }
+            }
+          }
+        }
       }
 
       // Render Engine B solid Z-buffered pixel splats + depth buffer to offscreen target
@@ -728,6 +1067,7 @@ export class BotanicalEngine {
       this.pixelShadowPass.uniforms.tColor.value = this.bouquetRT.texture;
       this.pixelShadowPass.uniforms.tDepth.value = this.bouquetDepthTex;
       this.pixelShadowPass.uniforms.uDusk.value = this.dusk;
+      this.pixelShadowPass.uniforms.uTime.value = this.elapsed;
       this.composer.render();
     }
 

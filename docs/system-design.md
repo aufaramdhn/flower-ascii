@@ -24,7 +24,7 @@ flowchart LR
 ```
 
 - **Engine A (`glassRoseGeometry.ts` + `glassGlyph.vert.glsl` / `glassGlyph.frag.glsl`)**: ~39.000 karakter micro-glyph ASCII menempel langsung di sepanjang kurva 3D 21 kelopak mawar mekar, batang, 2 daun berurat, dan shimmer air; mencakup morfing `Bud -> Full Bloom`, *petal-arc shatter*, refleksi cermin air, dan *bypass* `asciiPass` agar garis lengkung kelopak sehalus Video 3.
-- **Engine B (`splatBuilder.ts` + `pixelSplat` + `pixelShadowPass.frag.glsl`)**: ~130.000 Z-buffered micro-pixel splats untuk `Dusk Daisies` (17 daisy mekar dari kuncup + pita anyaman emas + *raymarched depth self-shadow* 14 langkah) dan ~140.000 splats untuk `Lily Bouquet` (5 lily Stargazer berbintik, 14 mawar spiral 17 kelopak berbayangan `cover`, kertas lipat origami 3 sudut, dan kupu-kupu biru piksel 2.200 titik interaktif).
+- **Engine B (`splatBuilder.ts` + `pixelSplat` + `pixelShadowPass.frag.glsl`)**: ~130.000 Z-buffered micro-pixel splats untuk `Dusk Daisies`, ~158.000 splats untuk `Lily Bouquet` (lily Stargazer berbintik, 8 mawar 17 kelopak, kertas origami satu cangkang, kupu-kupu biru Morpho), dan ~150.000 splats untuk `Pastel Bouquet` (lily putih-blush Casablanca, mawar putih *Rosa alba*, 9 kuncup tulip pink tertutup, kertas linen-krem & sage, pita sutra sampanye, dan kupu-kupu pearl-gold).
 
 ## 3. Anti-Conflict Gesture State Machine
 Seluruh interaksi kursor, trackpad, dan sentuh melewati state machine deterministik murni (`src/features/botanical/domain/gestureMachine.ts`):

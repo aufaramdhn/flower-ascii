@@ -62,6 +62,22 @@ export function IconShatter() {
   );
 }
 
+export function IconReplay() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polygon points="7 5 19 12 7 19 7 5" />
+    </svg>
+  );
+}
+
 export function IconReset() {
   return (
     <svg
